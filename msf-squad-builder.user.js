@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MSF Squad Builder
 // @namespace    https://github.com/spaceballz/msf-squad-builder
-// @version      1.0.2
+// @version      1.0.3
 // @description  Auto-builds Saved Squads on marvelstrikeforce.com from origin / trait / team filters, with optional power balancing. Works on whichever Saved Squads tab is open (Blitz, Raids, War, Crucible, Arena, Tower, Age of Fear, Battleworld).
 // @match        https://marvelstrikeforce.com/*
 // @grant        none
@@ -116,12 +116,24 @@
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
-    const t = document.elementFromPoint(x, y) || el;
+    // Our own panel may sit on top of the page, so ignore it while hit-testing.
+    const panel = document.getElementById('msfsb');
+    const prev = panel ? panel.style.pointerEvents : '';
+    if (panel) panel.style.pointerEvents = 'none';
+    let t = document.elementFromPoint(x, y);
+    if (panel) panel.style.pointerEvents = prev;
+    if (!t || !(el.contains(t) || t.contains(el))) t = el; // hit something unrelated: click the element itself
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach((n) => {
       const C = n.indexOf('pointer') === 0 && window.PointerEvent ? PointerEvent : MouseEvent;
       t.dispatchEvent(new C(n, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0 }));
     });
+    return t;
   }
+
+  const visible = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
 
   const clearBtn = () =>
     $$('button').find((e) => !mine(e) && /^clear filters/i.test(norm(e.textContent)));
@@ -145,24 +157,43 @@
   }
 
   // term may be "Bio", "Avengers", or "Mystic:origin" / "Avengers:traits" to force the kind.
-  async function applyTerm(term) {
+  // Returns { ok, why }. `before` is the roster size with no filter, used to confirm the filter took effect.
+  async function applyTerm(term, before) {
     const m = term.match(/^(.*?)\s*:\s*(origin|traits?)$/i);
     const name = m ? m[1] : term;
     const kind = m ? (/^trait/i.test(m[2]) ? 'traits?' : 'origin') : 'origin|traits?';
     const inp = searchInput();
     if (!inp) throw new Error('Search box not found');
     inp.focus();
+    setVal(inp, '');
+    await sleep(150);
     setVal(inp, name);
     const re = new RegExp('^' + esc(name) + '\\s*(' + kind + ')$', 'i');
-    const row = await waitFor(() => {
-      const hits = $$('li,div,a,span,button,p').filter((e) => !mine(e) && re.test(norm(e.textContent)));
+    const findRow = () => {
+      const hits = $$('li,div,a,span,button,p').filter((e) => !mine(e) && visible(e) && re.test(norm(e.textContent)));
       const inner = hits.filter((e) => !Array.from(e.children).some((c) => re.test(norm(c.textContent))));
       return inner[0] || null;
-    }, 3000);
-    if (!row) return false;
-    realClick(row);
-    await sleep(900);
-    return true;
+    };
+    const row = await waitFor(findRow, 3500);
+    if (!row) return { ok: false, why: 'no matching row in the search list' };
+    const narrowed = () => {
+      const n = tiles().length;
+      return n > 0 && n < before;
+    };
+    // attempt 1: real mouse-event sequence; attempt 2: plain click; attempt 3: Enter key
+    const hit = realClick(row);
+    if (await waitFor(narrowed, 4000)) return { ok: true };
+    const row2 = findRow();
+    if (row2) {
+      row2.click();
+      if (await waitFor(narrowed, 3000)) return { ok: true };
+    }
+    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+    if (await waitFor(narrowed, 3000)) return { ok: true };
+    return {
+      ok: false,
+      why: 'clicked "' + norm(row.textContent) + '" (hit ' + (hit ? hit.tagName : '?') + ') but the roster stayed at ' + tiles().length,
+    };
   }
 
   async function backToList() {
@@ -236,13 +267,9 @@
         await clearFilters();
         const unfiltered = tiles().length;
         if (g !== '*') {
-          const ok = await applyTerm(g);
-          if (!ok) {
-            log('"' + g + '": filter not found in the search list, skipped.');
-            continue;
-          }
-          if (tiles().length >= unfiltered) {
-            log('"' + g + '": the filter did not narrow the roster (' + unfiltered + ' characters), skipped.');
+          const res = await applyTerm(g, unfiltered);
+          if (!res.ok) {
+            log('"' + g + '": skipped - ' + res.why + '.');
             continue;
           }
         }
@@ -272,7 +299,7 @@
           if (!names.every((n) => have.includes(n))) {
             // filter was lost between squads, re-apply it
             await clearFilters();
-            if (g !== '*') await applyTerm(g);
+            if (g !== '*') await applyTerm(g, tiles().length);
             have = tiles().map((t) => t.name);
           }
           if (!names.every((n) => have.includes(n))) {
