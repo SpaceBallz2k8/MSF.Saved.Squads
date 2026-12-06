@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MSF Squad Builder
 // @namespace    https://github.com/spaceballz/msf-squad-builder
-// @version      1.0.1
+// @version      1.0.2
 // @description  Auto-builds Saved Squads on marvelstrikeforce.com from origin / trait / team filters, with optional power balancing. Works on whichever Saved Squads tab is open (Blitz, Raids, War, Crucible, Arena, Tower, Age of Fear, Battleworld).
 // @match        https://marvelstrikeforce.com/*
 // @grant        none
@@ -110,13 +110,32 @@
     if (!ok) throw new Error('Create page did not load');
   }
 
+  // The site's handlers sit on inner elements, so a plain el.click() on a wrapper can be ignored.
+  // Click the innermost element at the centre of the target with a real mouse-event sequence.
+  function realClick(el) {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const t = document.elementFromPoint(x, y) || el;
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach((n) => {
+      const C = n.indexOf('pointer') === 0 && window.PointerEvent ? PointerEvent : MouseEvent;
+      t.dispatchEvent(new C(n, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0 }));
+    });
+  }
+
+  const clearBtn = () =>
+    $$('button').find((e) => !mine(e) && /^clear filters/i.test(norm(e.textContent)));
+
   async function clearFilters() {
-    const b = $$('button,a,div,span').find(
-      (e) => !mine(e) && /^clear filters/i.test(norm(e.textContent)) && e.children.length <= 1
-    );
-    if (b) {
-      b.click();
-      await sleep(400);
+    for (let i = 0; i < 4; i++) {
+      const b = clearBtn();
+      if (!b || !/\d+\s*of\s*\d+/i.test(norm(b.textContent))) break; // "clear filters 1 of 6" = a filter is active
+      realClick(b);
+      await sleep(600);
+    }
+    const left = clearBtn();
+    if (left && /\d+\s*of\s*\d+/i.test(norm(left.textContent))) {
+      throw new Error('Could not clear the previous filter, stopping.');
     }
     const inp = searchInput();
     if (inp && inp.value) {
@@ -141,8 +160,8 @@
       return inner[0] || null;
     }, 3000);
     if (!row) return false;
-    row.click();
-    await sleep(800);
+    realClick(row);
+    await sleep(900);
     return true;
   }
 
