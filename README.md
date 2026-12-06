@@ -2,7 +2,7 @@
 
 A Tampermonkey userscript that builds your **Saved Squads** on [marvelstrikeforce.com](https://marvelstrikeforce.com) for you. Give it a list of filters (origins, traits, teams) and it creates full squads from your roster, with optional power balancing.
 
-![Squad Builder panel](https://www.youtube.com/watch?v=yVG4tiXHvz8)
+<iframe width="560" height="315" src="https://www.youtube.com/embed/yVG4tiXHvz8?si=AaRobW-H0TkRSzh3" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 
 ## What it does
 
