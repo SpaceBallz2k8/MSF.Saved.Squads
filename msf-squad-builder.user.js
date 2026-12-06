@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MSF Squad Builder
 // @namespace    https://github.com/spaceballz/msf-squad-builder
-// @version      1.0.0
+// @version      1.0.1
 // @description  Auto-builds Saved Squads on marvelstrikeforce.com from origin / trait / team filters, with optional power balancing. Works on whichever Saved Squads tab is open (Blitz, Raids, War, Crucible, Arena, Tower, Age of Fear, Battleworld).
 // @match        https://marvelstrikeforce.com/*
 // @grant        none
@@ -215,10 +215,15 @@
         }
         await ensureCreate();
         await clearFilters();
+        const unfiltered = tiles().length;
         if (g !== '*') {
           const ok = await applyTerm(g);
           if (!ok) {
             log('"' + g + '": filter not found in the search list, skipped.');
+            continue;
+          }
+          if (tiles().length >= unfiltered) {
+            log('"' + g + '": the filter did not narrow the roster (' + unfiltered + ' characters), skipped.');
             continue;
           }
         }
