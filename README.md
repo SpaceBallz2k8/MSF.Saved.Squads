@@ -69,7 +69,7 @@ Tested by hand on the **Blitz** tab with the five origins. Trait and team filter
 
 | Symptom | Likely cause |
 |---|---|
-| Every filter shows the same character count | The filter didn't apply. Version 1.0.1 skips these with a log message. Make sure you are on a Saved Squads tab with squads to create, not just the roster view. |
+| Every filter shows the same character count | The filter didn't apply. Fixed in 1.0.2 (the Clear Filters click was not registering). Make sure you are running the latest version of the script. |
 | "Filter not found in the search list" | The name isn't offered by the site's search. Check spelling or use `Name:traits` / `Name:origin`. |
 | "Create button not found" | Open one of the Saved Squads tabs first. |
 | Panel missing | Refresh the page. It only shows on `/player/squads` pages. |
